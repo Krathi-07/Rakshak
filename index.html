@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Rakshak — Campus Evacuation Map</title>
+
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    crossorigin=""
+  />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body data-mode="normal">
+  <header class="top-bar">
+    <h1 class="brand">Rakshak</h1>
+  </header>
+
+  <main class="map-wrapper">
+    <div id="map" aria-label="Campus evacuation map"></div>
+  </main>
+
+  <nav class="mode-bar" aria-label="Evacuation mode">
+    <button
+      type="button"
+      class="mode-btn is-active"
+      data-mode="normal"
+      aria-pressed="true"
+    >
+      Normal
+    </button>
+    <button
+      type="button"
+      class="mode-btn"
+      data-mode="earthquake"
+      aria-pressed="false"
+    >
+      Earthquake
+    </button>
+    <button
+      type="button"
+      class="mode-btn"
+      data-mode="flood"
+      aria-pressed="false"
+    >
+      Flood
+    </button>
+  </nav>
+
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    crossorigin=""
+  ></script>
+  <script src="js/ui.js"></script>
+</body>
+</html>

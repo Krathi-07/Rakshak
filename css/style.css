@@ -1,0 +1,176 @@
+:root {
+  --top-bar-height: 56px;
+  --mode-bar-height: 76px;
+  --bar-bg: rgba(15, 23, 42, 0.94);
+  --bar-border: rgba(255, 255, 255, 0.12);
+  --text-light: #f8fafc;
+  --btn-bg: rgba(255, 255, 255, 0.1);
+  --btn-bg-hover: rgba(255, 255, 255, 0.18);
+  --btn-text: #e2e8f0;
+
+  --mode-normal: #0d9488;
+  --mode-earthquake: #ea580c;
+  --mode-flood: #2563eb;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    sans-serif;
+  background-color: #0f172a;
+}
+
+/* Top bar */
+.top-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 1000;
+  height: calc(var(--top-bar-height) + env(safe-area-inset-top));
+  padding-top: env(safe-area-inset-top);
+  padding-left: max(16px, env(safe-area-inset-left));
+  padding-right: max(16px, env(safe-area-inset-right));
+  display: flex;
+  align-items: center;
+  background: var(--bar-bg);
+  border-bottom: 1px solid var(--bar-border);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.brand {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--text-light);
+}
+
+/* Full-screen map */
+.map-wrapper {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+}
+
+#map {
+  width: 100%;
+  height: 100%;
+}
+
+/* Keep Leaflet controls clear of fixed top and bottom bars */
+.leaflet-top {
+  top: calc(var(--top-bar-height) + env(safe-area-inset-top));
+}
+
+.leaflet-bottom {
+  bottom: calc(var(--mode-bar-height) + env(safe-area-inset-bottom));
+}
+
+/* Bottom mode selector (thumb-friendly on mobile) */
+.mode-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1000;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  padding: 10px max(12px, env(safe-area-inset-right))
+    calc(10px + env(safe-area-inset-bottom))
+    max(12px, env(safe-area-inset-left));
+  background: var(--bar-bg);
+  border-top: 1px solid var(--bar-border);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.mode-btn {
+  appearance: none;
+  min-height: 54px;
+  padding: 10px 8px;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  background: var(--btn-bg);
+  color: var(--btn-text);
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.15s ease, color 0.15s ease,
+    border-color 0.15s ease, transform 0.1s ease;
+}
+
+.mode-btn:hover {
+  background: var(--btn-bg-hover);
+}
+
+.mode-btn:active {
+  transform: scale(0.98);
+}
+
+.mode-btn:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+.mode-btn.is-active {
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.35);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+.mode-btn[data-mode="normal"].is-active {
+  background: var(--mode-normal);
+}
+
+.mode-btn[data-mode="earthquake"].is-active {
+  background: var(--mode-earthquake);
+}
+
+.mode-btn[data-mode="flood"].is-active {
+  background: var(--mode-flood);
+}
+
+/* Center mode bar as a floating dock on wider screens */
+@media (min-width: 640px) {
+  .mode-bar {
+    left: 50%;
+    right: auto;
+    bottom: 20px;
+    transform: translateX(-50%);
+    width: min(520px, calc(100% - 32px));
+    padding: 10px;
+    border: 1px solid var(--bar-border);
+    border-radius: 16px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  }
+
+  .leaflet-bottom {
+    bottom: 96px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .leaflet-bottom {
+    bottom: 0;
+  }
+}
