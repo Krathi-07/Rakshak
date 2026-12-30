@@ -65,7 +65,13 @@
     },
     {
       "type": "Feature",
-      "properties": {},
+      "properties": {
+        "kind": "exit",
+        "id": "E1",
+        "name": "Main Exit",
+        "accuracy_m": 5,
+        "headcount": 50
+      },
       "geometry": {
         "type": "Point",
         "coordinates": [
@@ -76,7 +82,10 @@
     },
     {
       "type": "Feature",
-      "properties": {},
+      "properties": {
+        "kind": "building",
+        "name": "Inner Building"
+      },
       "geometry": {
         "type": "Polygon",
         "coordinates": [
