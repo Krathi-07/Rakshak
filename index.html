@@ -13,72 +13,121 @@
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body data-mode="normal">
-  <header class="top-bar">
-    <h1 class="brand">Rakshak</h1>
-    <span class="demo-badge" role="status">DEMO DATA</span>
-  </header>
+  <div class="app-shell">
+    <header class="top-bar">
+      <h1 class="brand">Rakshak</h1>
+      <span class="test-badge" role="status">TEST DATA</span>
+    </header>
 
-  <main class="map-wrapper">
-    <div id="map" aria-label="Campus evacuation map"></div>
-    <p id="map-status" class="map-status" role="alert" hidden></p>
-  </main>
+    <div class="workspace">
+      <main class="map-stage">
+        <div id="map" aria-label="Campus evacuation map"></div>
+        <p id="map-status" class="map-status" role="alert" hidden></p>
+        <p id="start-hint" class="start-hint" role="status" hidden>
+          Tap the map to set your start
+        </p>
+      </main>
 
-  <section
-    id="safety-panel"
-    class="safety-panel"
-    aria-label="Assembly point safety checks"
-  >
-    <div class="safety-panel-header">
-      <div class="safety-panel-title-group">
-        <h2 class="safety-panel-title">Safety Check</h2>
-        <span id="safety-mode-tag" class="safety-mode-tag">Normal</span>
-      </div>
+      <aside class="info-tray" aria-label="Route and safety information">
+        <div class="action-bar">
+          <button
+            type="button"
+            id="my-location-btn"
+            class="action-btn"
+            aria-pressed="false"
+          >
+            My location
+          </button>
+          <button
+            type="button"
+            id="set-start-btn"
+            class="action-btn"
+            aria-pressed="false"
+          >
+            Set start
+          </button>
+        </div>
+
+        <div class="panels-scroll">
+          <section id="route-panel" class="panel" aria-label="Route details">
+            <div class="panel-header">
+              <h2 class="panel-title">Route</h2>
+              <button
+                type="button"
+                id="clear-blocks-btn"
+                class="small-btn"
+                hidden
+              >
+                Unblock all
+              </button>
+            </div>
+            <div id="route-body" class="panel-body">
+              <p class="panel-empty">Tap "My location" or "Set start".</p>
+            </div>
+            <p id="blocked-summary" class="blocked-summary" hidden></p>
+          </section>
+
+          <section
+            id="safety-panel"
+            class="panel"
+            aria-label="Assembly point safety checks"
+          >
+            <div class="panel-header">
+              <div class="panel-title-group">
+                <h2 class="panel-title">Safety Check</h2>
+                <span id="safety-mode-tag" class="mode-tag">Normal</span>
+              </div>
+              <button
+                type="button"
+                id="safety-toggle"
+                class="small-btn"
+                aria-expanded="true"
+                aria-controls="safety-list"
+              >
+                Hide
+              </button>
+            </div>
+            <ul id="safety-list" class="safety-list"></ul>
+            <p class="safety-note">Test points and placeholder limits</p>
+          </section>
+        </div>
+      </aside>
+    </div>
+
+    <nav class="mode-bar" aria-label="Evacuation mode">
       <button
         type="button"
-        id="safety-toggle"
-        class="safety-toggle"
-        aria-expanded="true"
-        aria-controls="safety-list"
+        class="mode-btn is-active"
+        data-mode="normal"
+        aria-pressed="true"
       >
-        Hide
+        Normal
       </button>
-    </div>
-    <ul id="safety-list" class="safety-list"></ul>
-    <p class="safety-demo-note">DEMO DATA &mdash; placeholder safety checks</p>
-  </section>
-
-  <nav class="mode-bar" aria-label="Evacuation mode">
-    <button
-      type="button"
-      class="mode-btn is-active"
-      data-mode="normal"
-      aria-pressed="true"
-    >
-      Normal
-    </button>
-    <button
-      type="button"
-      class="mode-btn"
-      data-mode="earthquake"
-      aria-pressed="false"
-    >
-      Earthquake
-    </button>
-    <button
-      type="button"
-      class="mode-btn"
-      data-mode="flood"
-      aria-pressed="false"
-    >
-      Flood
-    </button>
-  </nav>
+      <button
+        type="button"
+        class="mode-btn"
+        data-mode="earthquake"
+        aria-pressed="false"
+      >
+        Earthquake
+      </button>
+      <button
+        type="button"
+        class="mode-btn"
+        data-mode="flood"
+        aria-pressed="false"
+      >
+        Flood
+      </button>
+    </nav>
+  </div>
 
   <script
     src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
     crossorigin=""
   ></script>
-  <script src="js/fake-engine.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@turf/turf@7.2.0/turf.min.js"></script>
+  <script src="js/engine.js"></script>
   <script src="js/ui.js"></script>
 </body>
 </html>

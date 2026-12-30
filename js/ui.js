@@ -1,28 +1,9 @@
 (function () {
   "use strict";
 
-  // Placeholder map view until campus GeoJSON loads.
   const DEFAULT_CENTER = [20.5937, 78.9629];
   const DEFAULT_ZOOM = 5;
-
-  const map = L.map("map", {
-    zoomControl: true,
-    center: DEFAULT_CENTER,
-    zoom: DEFAULT_ZOOM,
-  });
-
-  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    maxZoom: 19,
-    attribution:
-      '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-  }).addTo(map);
-
-  const mapStatus = document.getElementById("map-status");
-  const safetyPanel = document.getElementById("safety-panel");
-  const safetyList = document.getElementById("safety-list");
-  const safetyModeTag = document.getElementById("safety-mode-tag");
-  const safetyToggle = document.getElementById("safety-toggle");
-  const engine = window.RakshakEngine;
+  const SNAP_WARNING_M = 30;
 
   const MODE_LABELS = {
     normal: "Normal",
@@ -47,7 +28,7 @@
       color: "#15803d",
       weight: 2,
       fillColor: "#22c55e",
-      fillOpacity: 0.45,
+      fillOpacity: 0.4,
     },
     flood_zone: {
       color: "#1d4ed8",
@@ -58,8 +39,14 @@
     },
     path: {
       color: "#d97706",
-      weight: 4,
-      opacity: 0.9,
+      weight: 6,
+      opacity: 0.92,
+    },
+    pathBlocked: {
+      color: "#dc2626",
+      weight: 6,
+      dashArray: "8 6",
+      opacity: 1,
     },
     exit: {
       radius: 8,
@@ -99,20 +86,67 @@
     fillOpacity: 1,
   };
 
+  // DOM references
+  const mapStage = document.querySelector(".map-stage");
+  const mapStatus = document.getElementById("map-status");
+  const startHint = document.getElementById("start-hint");
+  const myLocationBtn = document.getElementById("my-location-btn");
+  const setStartBtn = document.getElementById("set-start-btn");
+  const routeBody = document.getElementById("route-body");
+  const blockedSummary = document.getElementById("blocked-summary");
+  const clearBlocksBtn = document.getElementById("clear-blocks-btn");
+  const safetyPanel = document.getElementById("safety-panel");
+  const safetyList = document.getElementById("safety-list");
+  const safetyModeTag = document.getElementById("safety-mode-tag");
+  const safetyToggle = document.getElementById("safety-toggle");
+  const modeButtons = Array.from(document.querySelectorAll(".mode-btn"));
+
+  const map = L.map("map", {
+    zoomControl: true,
+    center: DEFAULT_CENTER,
+    zoom: DEFAULT_ZOOM,
+  });
+
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 19,
+    attribution:
+      '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+  }).addTo(map);
+
+  const engine = window.RakshakEngine;
+
+  // App state
   let campus = null;
+  let activeMode = document.body.dataset.mode || "normal";
+  let startLatLng = null;
+  let isSettingStart = false;
+  let geoWatchId = null;
+  let hasCenteredOnGps = false;
+  let startMarker = null;
+  let routeLayer = null;
+
+  const blockedPathIds = new Set();
+  const pathLayersById = new Map();
   const assemblyMarkersById = new Map();
   const assemblyNamesById = new Map();
 
-  function showStatus(message) {
+  function showError(message) {
     if (!mapStatus) return;
     mapStatus.textContent = message;
     mapStatus.hidden = false;
   }
 
-  function hideStatus() {
+  function clearError() {
     if (!mapStatus) return;
     mapStatus.textContent = "";
     mapStatus.hidden = true;
+  }
+
+  function formatMeters(value) {
+    if (typeof value !== "number" || !Number.isFinite(value)) {
+      return "—";
+    }
+    return value.toFixed(1) + " m";
   }
 
   function getKind(feature) {
@@ -121,35 +155,179 @@
       : "";
   }
 
-  function buildPopupContent(title, verdictText) {
+  function buildPopupContent(title, detailText) {
     const container = document.createElement("div");
     const heading = document.createElement("strong");
     heading.textContent = title;
     container.appendChild(heading);
 
-    if (verdictText) {
+    if (detailText) {
       const detail = document.createElement("div");
-      detail.textContent = verdictText;
+      detail.textContent = detailText;
       container.appendChild(detail);
     }
 
     return container;
   }
 
-  function renderSafetyChecks(mode) {
+  function getDestinationName(destinationId) {
+    if (!destinationId) return "Unknown";
+    if (campus && campus.pointsById && campus.pointsById.has(destinationId)) {
+      const pt = campus.pointsById.get(destinationId);
+      if (pt && pt.properties && pt.properties.name) {
+        return pt.properties.name;
+      }
+    }
+    return assemblyNamesById.get(destinationId) || destinationId;
+  }
+
+  function updateStartMarker() {
+    if (!startLatLng) {
+      if (startMarker) {
+        map.removeLayer(startMarker);
+        startMarker = null;
+      }
+      return;
+    }
+
+    const coords = [startLatLng.lat, startLatLng.lng];
+    if (startMarker) {
+      startMarker.setLatLng(coords);
+    } else {
+      startMarker = L.circleMarker(coords, {
+        radius: 9,
+        color: "#ffffff",
+        weight: 3,
+        fillColor: "#0ea5e9",
+        fillOpacity: 1,
+      })
+        .bindPopup(buildPopupContent("Start"))
+        .addTo(map);
+    }
+    startMarker.bringToFront();
+  }
+
+  function setStartMode(enabled) {
+    isSettingStart = enabled;
+    if (setStartBtn) {
+      setStartBtn.classList.toggle("is-active", enabled);
+      setStartBtn.setAttribute("aria-pressed", String(enabled));
+    }
+    if (mapStage) {
+      mapStage.classList.toggle("is-setting-start", enabled);
+    }
+    if (startHint) {
+      startHint.hidden = !enabled;
+    }
+  }
+
+  function stopLocationTracking() {
+    if (geoWatchId !== null && navigator.geolocation) {
+      navigator.geolocation.clearWatch(geoWatchId);
+    }
+    geoWatchId = null;
+    hasCenteredOnGps = false;
+    if (myLocationBtn) {
+      myLocationBtn.classList.remove("is-active");
+      myLocationBtn.setAttribute("aria-pressed", "false");
+      myLocationBtn.textContent = "My location";
+    }
+  }
+
+  function startLocationTracking() {
+    if (!navigator.geolocation) {
+      showError("Location is not supported on this device.");
+      return;
+    }
+
+    clearError();
+    setStartMode(false);
+    hasCenteredOnGps = false;
+
+    if (myLocationBtn) {
+      myLocationBtn.classList.add("is-active");
+      myLocationBtn.setAttribute("aria-pressed", "true");
+      myLocationBtn.textContent = "Stop GPS";
+    }
+
+    geoWatchId = navigator.geolocation.watchPosition(
+      function (pos) {
+        clearError();
+        startLatLng = {
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+        };
+        updateStartMarker();
+        if (!hasCenteredOnGps) {
+          hasCenteredOnGps = true;
+          map.panTo([startLatLng.lat, startLatLng.lng]);
+        }
+        recalculate();
+      },
+      function (err) {
+        stopLocationTracking();
+        showError(err && err.message ? err.message : "Could not get location.");
+      },
+      {
+        enableHighAccuracy: true,
+        maximumAge: 5000,
+        timeout: 15000,
+      }
+    );
+  }
+
+  function applyStartPoint(latlng) {
+    startLatLng = { lat: latlng.lat, lng: latlng.lng };
+    updateStartMarker();
+    recalculate();
+  }
+
+  function updatePathStyles() {
+    pathLayersById.forEach(function (layer, id) {
+      const blocked = blockedPathIds.has(id);
+      layer.setStyle(blocked ? FEATURE_STYLES.pathBlocked : FEATURE_STYLES.path);
+    });
+
+    if (blockedSummary && clearBlocksBtn) {
+      const count = blockedPathIds.size;
+      if (count > 0) {
+        const list = Array.from(blockedPathIds).sort().join(", ");
+        blockedSummary.textContent = "Blocked: " + list;
+        blockedSummary.hidden = false;
+        clearBlocksBtn.hidden = false;
+      } else {
+        blockedSummary.textContent = "";
+        blockedSummary.hidden = true;
+        clearBlocksBtn.hidden = true;
+      }
+    }
+  }
+
+  function togglePathBlocked(pathId) {
+    if (!pathId) return;
+    if (blockedPathIds.has(pathId)) {
+      blockedPathIds.delete(pathId);
+    } else {
+      blockedPathIds.add(pathId);
+    }
+    updatePathStyles();
+    recalculate();
+  }
+
+  function renderSafetyChecks() {
     if (safetyModeTag) {
-      safetyModeTag.textContent = MODE_LABELS[mode] || mode;
+      safetyModeTag.textContent = MODE_LABELS[activeMode] || activeMode;
     }
 
     if (!campus || !engine || !safetyList) return;
 
-    const checks = engine.checkAssemblyPoints(campus, mode);
+    const checks = engine.checkAssemblyPoints(campus, activeMode);
     safetyList.textContent = "";
 
     if (checks.length === 0) {
       const empty = document.createElement("li");
-      empty.className = "safety-item-meta";
-      empty.textContent = "No assembly points found in campus data.";
+      empty.className = "panel-empty";
+      empty.textContent = "No assembly points found.";
       safetyList.appendChild(empty);
       return;
     }
@@ -158,16 +336,15 @@
       const verdict = VERDICT_COLORS[check.verdict] ? check.verdict : "caution";
       const color = VERDICT_COLORS[verdict];
       const displayName =
-        assemblyNamesById.get(check.id) || "Assembly " + check.id;
+        check.name || assemblyNamesById.get(check.id) || check.id;
 
-      // Update assembly marker colour and popup to match current mode verdict.
       const marker = assemblyMarkersById.get(check.id);
       if (marker) {
         marker.setStyle({ fillColor: color });
         marker.bindPopup(
           buildPopupContent(
             displayName + " (" + check.id + ")",
-            "Verdict: " + verdict.toUpperCase() + " (DEMO DATA)"
+            "Verdict: " + verdict.toUpperCase()
           )
         );
       }
@@ -185,8 +362,8 @@
       nameEl.textContent = displayName + " (" + check.id + ")";
 
       const badge = document.createElement("span");
-      badge.className = "verdict-pill";
-      badge.dataset.verdict = verdict;
+      badge.className = "pill";
+      badge.dataset.level = verdict;
       badge.textContent = verdict;
 
       topRow.appendChild(nameEl);
@@ -196,17 +373,14 @@
       const meta = document.createElement("div");
       meta.className = "safety-item-meta";
       meta.textContent =
-        "Dist " +
-        check.distance_m +
-        "m · Margin " +
-        check.margin_m +
-        "m · Area " +
-        check.area_m2 +
-        "m² · Cap " +
+        "Nearest building: " +
+        formatMeters(check.distance_to_building_m) +
+        " · Margin: " +
+        formatMeters(check.margin_m) +
+        " · Assigned: " +
         check.assigned_headcount +
-        "/" +
-        check.capacity +
-        (check.in_flood_zone ? " · Flood zone" : "");
+        " / Capacity: " +
+        check.capacity;
       button.appendChild(meta);
 
       if (Array.isArray(check.reasons) && check.reasons.length > 0) {
@@ -232,22 +406,138 @@
     });
   }
 
+  function renderRoute() {
+    if (routeLayer) {
+      map.removeLayer(routeLayer);
+      routeLayer = null;
+    }
+
+    if (!routeBody) return;
+    routeBody.textContent = "";
+
+    if (!campus || !engine) {
+      const msg = document.createElement("p");
+      msg.className = "panel-empty";
+      msg.textContent = "Loading map data...";
+      routeBody.appendChild(msg);
+      return;
+    }
+
+    if (!startLatLng) {
+      const msg = document.createElement("p");
+      msg.className = "panel-empty";
+      msg.textContent = 'Tap "My location" or "Set start".';
+      routeBody.appendChild(msg);
+      return;
+    }
+
+    const blockedIds = Array.from(blockedPathIds);
+    const route = engine.findRoute(campus, startLatLng, activeMode, blockedIds);
+
+    if (!route) {
+      const msg = document.createElement("p");
+      msg.className = "route-alert route-alert--warn";
+      msg.textContent = "No route found";
+      routeBody.appendChild(msg);
+      return;
+    }
+
+    // Swap engine [lng, lat] coordinates to Leaflet [lat, lng].
+    const latLngs = route.coordinates.map(function (coord) {
+      return [coord[1], coord[0]];
+    });
+
+    routeLayer = L.polyline(latLngs, {
+      color: "#0ea5e9",
+      weight: 7,
+      opacity: 0.92,
+      interactive: false,
+    }).addTo(map);
+    routeLayer.bringToFront();
+    if (startMarker) {
+      startMarker.bringToFront();
+    }
+
+    const headerRow = document.createElement("div");
+    headerRow.className = "route-header-row";
+
+    const destEl = document.createElement("span");
+    destEl.className = "route-dest";
+    destEl.textContent = getDestinationName(route.destination_id);
+
+    const riskBadge = document.createElement("span");
+    riskBadge.className = "pill";
+    riskBadge.dataset.level = route.risk_level || "low";
+    riskBadge.textContent = (route.risk_level || "low") + " risk";
+
+    headerRow.appendChild(destEl);
+    headerRow.appendChild(riskBadge);
+    routeBody.appendChild(headerRow);
+
+    const statsEl = document.createElement("div");
+    statsEl.className = "route-stats";
+    statsEl.textContent =
+      "Distance: " +
+      formatMeters(route.distance_m) +
+      " · Risk: " +
+      (route.risk_level || "low");
+    routeBody.appendChild(statsEl);
+
+    if (route.snap_distance_m > SNAP_WARNING_M) {
+      const farEl = document.createElement("p");
+      farEl.className = "route-alert route-alert--far";
+      farEl.textContent = "You are far from any mapped path";
+      routeBody.appendChild(farEl);
+    }
+
+    if (route.warning) {
+      const warnEl = document.createElement("p");
+      warnEl.className = "route-alert route-alert--warn";
+      warnEl.textContent = route.warning;
+      routeBody.appendChild(warnEl);
+    }
+  }
+
+  function recalculate() {
+    if (!campus || !engine) return;
+    try {
+      clearError();
+      renderSafetyChecks();
+      renderRoute();
+    } catch (error) {
+      console.error("Engine error:", error);
+      showError(error && error.message ? error.message : String(error));
+    }
+  }
+
   function loadCampusData() {
-    // Leaflet's L.geoJSON expects GeoJSON [longitude, latitude] order natively.
-    fetch("data/campus.geojson")
-      .then(function (response) {
+    if (!engine) {
+      showError("Engine failed to load. Check Turf.js and js/engine.js.");
+      return;
+    }
+
+    Promise.all([
+      fetch("data/campus.geojson").then(function (response) {
         if (!response.ok) {
-          throw new Error("HTTP " + response.status);
+          throw new Error("Could not load campus.geojson (HTTP " + response.status + ")");
         }
         return response.json();
-      })
-      .then(function (geojson) {
-        hideStatus();
-
-        if (engine) {
-          campus = engine.loadCampus(geojson, {});
+      }),
+      fetch("data/config.json").then(function (response) {
+        if (!response.ok) {
+          throw new Error("Could not load config.json (HTTP " + response.status + ")");
         }
+        return response.json();
+      }),
+    ])
+      .then(function (results) {
+        const geojson = results[0];
+        const config = results[1];
 
+        campus = engine.loadCampus(geojson, config);
+        clearError();
+
+        pathLayersById.clear();
         assemblyMarkersById.clear();
         assemblyNamesById.clear();
 
@@ -263,34 +553,112 @@
           onEachFeature: function (feature, layer) {
             const props = feature.properties || {};
             const kind = getKind(feature);
-            const labelText = props.name || props.kind;
+
+            if (kind === "path" && props.id) {
+              pathLayersById.set(props.id, layer);
+
+              // Wide transparent hit area so paths are easy to tap on phones.
+              const latLngs = feature.geometry.coordinates.map(function (c) {
+                return [c[1], c[0]];
+              });
+              const hitLine = L.polyline(latLngs, {
+                color: "#000000",
+                weight: 24,
+                opacity: 0,
+              }).addTo(map);
+
+              hitLine.on("click", function (event) {
+                if (isSettingStart) {
+                  applyStartPoint(event.latlng);
+                  setStartMode(false);
+                  return;
+                }
+                togglePathBlocked(props.id);
+              });
+
+              layer.on("click", function (event) {
+                if (isSettingStart) {
+                  applyStartPoint(event.latlng);
+                  setStartMode(false);
+                  return;
+                }
+                togglePathBlocked(props.id);
+              });
+              return;
+            }
 
             if (kind === "assembly" && props.id) {
               assemblyMarkersById.set(props.id, layer);
               assemblyNamesById.set(props.id, props.name || props.id);
             }
 
+            const labelText = props.name || props.kind;
             if (labelText) {
               layer.bindPopup(buildPopupContent(labelText));
             }
+
+            layer.on("click", function (event) {
+              if (isSettingStart) {
+                L.DomEvent.stopPropagation(event);
+                layer.closePopup();
+                applyStartPoint(event.latlng);
+                setStartMode(false);
+              }
+            });
           },
         }).addTo(map);
 
-        renderSafetyChecks(document.body.dataset.mode || "normal");
+        updatePathStyles();
+        recalculate();
 
         const bounds = campusLayer.getBounds();
         if (bounds.isValid()) {
           map.fitBounds(bounds, {
-            paddingTopLeft: [24, 80],
-            paddingBottomRight: [24, 220],
+            padding: [28, 28],
             maxZoom: 19,
           });
         }
       })
       .catch(function (error) {
-        console.error("Failed to load data/campus.geojson:", error);
-        showStatus("Could not load campus map data.");
+        console.error("Failed to load campus:", error);
+        showError(error && error.message ? error.message : String(error));
       });
+  }
+
+  // Events
+  map.on("click", function (event) {
+    if (!isSettingStart) return;
+    applyStartPoint(event.latlng);
+    setStartMode(false);
+  });
+
+  if (myLocationBtn) {
+    myLocationBtn.addEventListener("click", function () {
+      if (geoWatchId !== null) {
+        stopLocationTracking();
+      } else {
+        startLocationTracking();
+      }
+    });
+  }
+
+  if (setStartBtn) {
+    setStartBtn.addEventListener("click", function () {
+      if (isSettingStart) {
+        setStartMode(false);
+      } else {
+        stopLocationTracking();
+        setStartMode(true);
+      }
+    });
+  }
+
+  if (clearBlocksBtn) {
+    clearBlocksBtn.addEventListener("click", function () {
+      blockedPathIds.clear();
+      updatePathStyles();
+      recalculate();
+    });
   }
 
   if (safetyToggle && safetyPanel) {
@@ -298,12 +666,12 @@
       const collapsed = safetyPanel.classList.toggle("is-collapsed");
       safetyToggle.setAttribute("aria-expanded", String(!collapsed));
       safetyToggle.textContent = collapsed ? "Show" : "Hide";
+      map.invalidateSize();
     });
   }
 
-  const modeButtons = Array.from(document.querySelectorAll(".mode-btn"));
-
   function setMode(selectedMode) {
+    activeMode = selectedMode;
     document.body.dataset.mode = selectedMode;
 
     modeButtons.forEach(function (button) {
@@ -312,7 +680,7 @@
       button.setAttribute("aria-pressed", String(isSelected));
     });
 
-    renderSafetyChecks(selectedMode);
+    recalculate();
   }
 
   modeButtons.forEach(function (button) {
@@ -324,7 +692,10 @@
     });
   });
 
-  // Ensure initial visual and ARIA state matches the default mode.
-  setMode(document.body.dataset.mode || "normal");
+  window.addEventListener("resize", function () {
+    map.invalidateSize();
+  });
+
+  setMode(activeMode);
   loadCampusData();
 })();

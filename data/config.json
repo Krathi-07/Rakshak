@@ -1,0 +1,23 @@
+{
+  "_note": "PLACEHOLDER values only. Replace with sourced campus safety standards, RTKLIB/CORS accuracy logs, and verified building-outline error estimates before field use.",
+  "min_building_distance_m": 10,
+  "outline_error_m": 1.5,
+  "space_per_person_m2": 1.0,
+  "risk_weights": {
+    "normal": {
+      "base": 1.0,
+      "near_building": 1.0,
+      "in_flood_zone": 1.0
+    },
+    "earthquake": {
+      "base": 1.0,
+      "near_building": 2.5,
+      "in_flood_zone": 1.0
+    },
+    "flood": {
+      "base": 1.0,
+      "near_building": 1.0,
+      "in_flood_zone": 4.0
+    }
+  }
+}
