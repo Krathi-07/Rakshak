@@ -88,6 +88,7 @@
 
   // DOM references
   const mapStage = document.querySelector(".map-stage");
+  const offlineBadge = document.getElementById("offline-badge");
   const mapStatus = document.getElementById("map-status");
   const startHint = document.getElementById("start-hint");
   const myLocationBtn = document.getElementById("my-location-btn");
@@ -692,10 +693,31 @@
     });
   });
 
+  function updateOfflineStatus() {
+    const isOffline = !navigator.onLine;
+    if (offlineBadge) {
+      offlineBadge.hidden = !isOffline;
+    }
+    if (mapStage) {
+      mapStage.classList.toggle("is-offline", isOffline);
+    }
+  }
+
+  window.addEventListener("online", updateOfflineStatus);
+  window.addEventListener("offline", updateOfflineStatus);
   window.addEventListener("resize", function () {
     map.invalidateSize();
   });
 
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", function () {
+      navigator.serviceWorker.register("sw.js").catch(function (error) {
+        console.warn("Service worker registration failed:", error);
+      });
+    });
+  }
+
+  updateOfflineStatus();
   setMode(activeMode);
   loadCampusData();
 })();

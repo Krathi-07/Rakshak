@@ -70,6 +70,27 @@ body {
   color: var(--text);
 }
 
+.header-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.offline-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 9px;
+  border-radius: 999px;
+  background: #334155;
+  color: #f8fafc;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
 .test-badge {
   display: inline-flex;
   align-items: center;
@@ -96,12 +117,14 @@ body {
   position: relative;
   flex: 1 1 46%;
   min-height: 200px;
-  background: #0b1220;
+  background: #e5e7eb;
 }
 
-#map {
+#map,
+.leaflet-container {
   width: 100%;
   height: 100%;
+  background: #e5e7eb;
 }
 
 .map-stage.is-setting-start #map {

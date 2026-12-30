@@ -3,7 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
   <title>Rakshak — Campus Evacuation Map</title>
+
+  <link rel="manifest" href="manifest.json" />
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230f172a'/%3E%3Cpath d='M32 9L49 16V31C49 42.5 41.5 51.3 32 55C22.5 51.3 15 42.5 15 31V16L32 9Z' fill='%230d9488' stroke='%23ffffff' stroke-width='2.5'/%3E%3C/svg%3E"
+  />
 
   <link
     rel="stylesheet"
@@ -16,7 +24,10 @@
   <div class="app-shell">
     <header class="top-bar">
       <h1 class="brand">Rakshak</h1>
-      <span class="test-badge" role="status">TEST DATA</span>
+      <div class="header-badges">
+        <span id="offline-badge" class="offline-badge" role="status" hidden>Offline</span>
+        <span class="test-badge" role="status">TEST DATA</span>
+      </div>
     </header>
 
     <div class="workspace">
@@ -126,7 +137,10 @@
     src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
     crossorigin=""
   ></script>
-  <script src="https://cdn.jsdelivr.net/npm/@turf/turf@7.2.0/turf.min.js"></script>
+  <script
+    src="https://cdn.jsdelivr.net/npm/@turf/turf@7.2.0/turf.min.js"
+    crossorigin=""
+  ></script>
   <script src="js/engine.js"></script>
   <script src="js/ui.js"></script>
 </body>
