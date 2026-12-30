@@ -15,12 +15,37 @@
 <body data-mode="normal">
   <header class="top-bar">
     <h1 class="brand">Rakshak</h1>
+    <span class="demo-badge" role="status">DEMO DATA</span>
   </header>
 
   <main class="map-wrapper">
     <div id="map" aria-label="Campus evacuation map"></div>
     <p id="map-status" class="map-status" role="alert" hidden></p>
   </main>
+
+  <section
+    id="safety-panel"
+    class="safety-panel"
+    aria-label="Assembly point safety checks"
+  >
+    <div class="safety-panel-header">
+      <div class="safety-panel-title-group">
+        <h2 class="safety-panel-title">Safety Check</h2>
+        <span id="safety-mode-tag" class="safety-mode-tag">Normal</span>
+      </div>
+      <button
+        type="button"
+        id="safety-toggle"
+        class="safety-toggle"
+        aria-expanded="true"
+        aria-controls="safety-list"
+      >
+        Hide
+      </button>
+    </div>
+    <ul id="safety-list" class="safety-list"></ul>
+    <p class="safety-demo-note">DEMO DATA &mdash; placeholder safety checks</p>
+  </section>
 
   <nav class="mode-bar" aria-label="Evacuation mode">
     <button
@@ -53,6 +78,7 @@
     src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
     crossorigin=""
   ></script>
+  <script src="js/fake-engine.js"></script>
   <script src="js/ui.js"></script>
 </body>
 </html>

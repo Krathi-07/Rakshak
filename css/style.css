@@ -11,6 +11,10 @@
   --mode-normal: #0d9488;
   --mode-earthquake: #ea580c;
   --mode-flood: #2563eb;
+
+  --verdict-safe: #16a34a;
+  --verdict-caution: #d97706;
+  --verdict-unsafe: #dc2626;
 }
 
 *,
@@ -44,6 +48,8 @@ body {
   padding-right: max(16px, env(safe-area-inset-right));
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   background: var(--bar-bg);
   border-bottom: 1px solid var(--bar-border);
   backdrop-filter: blur(8px);
@@ -56,6 +62,20 @@ body {
   font-weight: 700;
   letter-spacing: 0.02em;
   color: var(--text-light);
+}
+
+.demo-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #f59e0b;
+  color: #0f172a;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  white-space: nowrap;
 }
 
 /* Full-screen map */
@@ -169,8 +189,185 @@ body {
   background: var(--mode-flood);
 }
 
+/* Safety check list panel */
+.safety-panel {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(var(--mode-bar-height) + env(safe-area-inset-bottom) + 10px);
+  z-index: 999;
+  max-height: 36vh;
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.94);
+  border: 1px solid var(--bar-border);
+  color: var(--text-light);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  overflow: hidden;
+}
+
+.safety-panel.is-collapsed .safety-list,
+.safety-panel.is-collapsed .safety-demo-note {
+  display: none;
+}
+
+.safety-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.safety-panel.is-collapsed .safety-panel-header {
+  border-bottom: none;
+}
+
+.safety-panel-title-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.safety-panel-title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.safety-mode-tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #e2e8f0;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.safety-toggle {
+  appearance: none;
+  padding: 5px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-light);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.safety-toggle:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.safety-list {
+  list-style: none;
+  margin: 0;
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+}
+
+.safety-item {
+  width: 100%;
+  text-align: left;
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  padding: 9px 10px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-light);
+  font: inherit;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.safety-item:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.safety-item:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+.safety-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.safety-item-name {
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.verdict-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  color: #ffffff;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.verdict-pill[data-verdict="safe"] {
+  background: var(--verdict-safe);
+}
+
+.verdict-pill[data-verdict="caution"] {
+  background: var(--verdict-caution);
+}
+
+.verdict-pill[data-verdict="unsafe"] {
+  background: var(--verdict-unsafe);
+}
+
+.safety-item-meta {
+  font-size: 0.78rem;
+  color: #cbd5e1;
+  line-height: 1.35;
+}
+
+.safety-item-reasons {
+  margin: 4px 0 0;
+  padding-left: 16px;
+  font-size: 0.76rem;
+  color: #e2e8f0;
+  line-height: 1.35;
+}
+
+.safety-demo-note {
+  margin: 0;
+  padding: 5px 12px 8px;
+  font-size: 0.7rem;
+  color: #fcd34d;
+  text-align: center;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
 /* Center mode bar as a floating dock on wider screens */
 @media (min-width: 640px) {
+  .safety-panel {
+    left: 16px;
+    right: auto;
+    bottom: 96px;
+    width: 340px;
+    max-height: 48vh;
+  }
+
   .mode-bar {
     left: 50%;
     right: auto;

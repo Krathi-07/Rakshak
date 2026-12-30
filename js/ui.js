@@ -18,6 +18,23 @@
   }).addTo(map);
 
   const mapStatus = document.getElementById("map-status");
+  const safetyPanel = document.getElementById("safety-panel");
+  const safetyList = document.getElementById("safety-list");
+  const safetyModeTag = document.getElementById("safety-mode-tag");
+  const safetyToggle = document.getElementById("safety-toggle");
+  const engine = window.RakshakEngine;
+
+  const MODE_LABELS = {
+    normal: "Normal",
+    earthquake: "Earthquake",
+    flood: "Flood",
+  };
+
+  const VERDICT_COLORS = {
+    safe: "#16a34a",
+    caution: "#d97706",
+    unsafe: "#dc2626",
+  };
 
   const FEATURE_STYLES = {
     building: {
@@ -52,10 +69,10 @@
       fillOpacity: 1,
     },
     assembly: {
-      radius: 9,
+      radius: 10,
       color: "#ffffff",
-      weight: 2,
-      fillColor: "#16a34a",
+      weight: 2.5,
+      fillColor: VERDICT_COLORS.safe,
       fillOpacity: 1,
     },
     junction: {
@@ -82,6 +99,10 @@
     fillOpacity: 1,
   };
 
+  let campus = null;
+  const assemblyMarkersById = new Map();
+  const assemblyNamesById = new Map();
+
   function showStatus(message) {
     if (!mapStatus) return;
     mapStatus.textContent = message;
@@ -100,6 +121,117 @@
       : "";
   }
 
+  function buildPopupContent(title, verdictText) {
+    const container = document.createElement("div");
+    const heading = document.createElement("strong");
+    heading.textContent = title;
+    container.appendChild(heading);
+
+    if (verdictText) {
+      const detail = document.createElement("div");
+      detail.textContent = verdictText;
+      container.appendChild(detail);
+    }
+
+    return container;
+  }
+
+  function renderSafetyChecks(mode) {
+    if (safetyModeTag) {
+      safetyModeTag.textContent = MODE_LABELS[mode] || mode;
+    }
+
+    if (!campus || !engine || !safetyList) return;
+
+    const checks = engine.checkAssemblyPoints(campus, mode);
+    safetyList.textContent = "";
+
+    if (checks.length === 0) {
+      const empty = document.createElement("li");
+      empty.className = "safety-item-meta";
+      empty.textContent = "No assembly points found in campus data.";
+      safetyList.appendChild(empty);
+      return;
+    }
+
+    checks.forEach(function (check) {
+      const verdict = VERDICT_COLORS[check.verdict] ? check.verdict : "caution";
+      const color = VERDICT_COLORS[verdict];
+      const displayName =
+        assemblyNamesById.get(check.id) || "Assembly " + check.id;
+
+      // Update assembly marker colour and popup to match current mode verdict.
+      const marker = assemblyMarkersById.get(check.id);
+      if (marker) {
+        marker.setStyle({ fillColor: color });
+        marker.bindPopup(
+          buildPopupContent(
+            displayName + " (" + check.id + ")",
+            "Verdict: " + verdict.toUpperCase() + " (DEMO DATA)"
+          )
+        );
+      }
+
+      const item = document.createElement("li");
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "safety-item";
+
+      const topRow = document.createElement("div");
+      topRow.className = "safety-item-top";
+
+      const nameEl = document.createElement("span");
+      nameEl.className = "safety-item-name";
+      nameEl.textContent = displayName + " (" + check.id + ")";
+
+      const badge = document.createElement("span");
+      badge.className = "verdict-pill";
+      badge.dataset.verdict = verdict;
+      badge.textContent = verdict;
+
+      topRow.appendChild(nameEl);
+      topRow.appendChild(badge);
+      button.appendChild(topRow);
+
+      const meta = document.createElement("div");
+      meta.className = "safety-item-meta";
+      meta.textContent =
+        "Dist " +
+        check.distance_m +
+        "m · Margin " +
+        check.margin_m +
+        "m · Area " +
+        check.area_m2 +
+        "m² · Cap " +
+        check.assigned_headcount +
+        "/" +
+        check.capacity +
+        (check.in_flood_zone ? " · Flood zone" : "");
+      button.appendChild(meta);
+
+      if (Array.isArray(check.reasons) && check.reasons.length > 0) {
+        const reasonsList = document.createElement("ul");
+        reasonsList.className = "safety-item-reasons";
+        check.reasons.forEach(function (reason) {
+          const reasonItem = document.createElement("li");
+          reasonItem.textContent = reason;
+          reasonsList.appendChild(reasonItem);
+        });
+        button.appendChild(reasonsList);
+      }
+
+      button.addEventListener("click", function () {
+        if (marker) {
+          map.panTo(marker.getLatLng());
+          marker.openPopup();
+        }
+      });
+
+      item.appendChild(button);
+      safetyList.appendChild(item);
+    });
+  }
+
   function loadCampusData() {
     // Leaflet's L.geoJSON expects GeoJSON [longitude, latitude] order natively.
     fetch("data/campus.geojson")
@@ -112,6 +244,13 @@
       .then(function (geojson) {
         hideStatus();
 
+        if (engine) {
+          campus = engine.loadCampus(geojson, {});
+        }
+
+        assemblyMarkersById.clear();
+        assemblyNamesById.clear();
+
         const campusLayer = L.geoJSON(geojson, {
           style: function (feature) {
             return FEATURE_STYLES[getKind(feature)] || DEFAULT_STYLE;
@@ -123,20 +262,27 @@
           },
           onEachFeature: function (feature, layer) {
             const props = feature.properties || {};
+            const kind = getKind(feature);
             const labelText = props.name || props.kind;
+
+            if (kind === "assembly" && props.id) {
+              assemblyMarkersById.set(props.id, layer);
+              assemblyNamesById.set(props.id, props.name || props.id);
+            }
+
             if (labelText) {
-              const popupContent = document.createElement("strong");
-              popupContent.textContent = labelText;
-              layer.bindPopup(popupContent);
+              layer.bindPopup(buildPopupContent(labelText));
             }
           },
         }).addTo(map);
+
+        renderSafetyChecks(document.body.dataset.mode || "normal");
 
         const bounds = campusLayer.getBounds();
         if (bounds.isValid()) {
           map.fitBounds(bounds, {
             paddingTopLeft: [24, 80],
-            paddingBottomRight: [24, 100],
+            paddingBottomRight: [24, 220],
             maxZoom: 19,
           });
         }
@@ -147,7 +293,13 @@
       });
   }
 
-  loadCampusData();
+  if (safetyToggle && safetyPanel) {
+    safetyToggle.addEventListener("click", function () {
+      const collapsed = safetyPanel.classList.toggle("is-collapsed");
+      safetyToggle.setAttribute("aria-expanded", String(!collapsed));
+      safetyToggle.textContent = collapsed ? "Show" : "Hide";
+    });
+  }
 
   const modeButtons = Array.from(document.querySelectorAll(".mode-btn"));
 
@@ -159,6 +311,8 @@
       button.classList.toggle("is-active", isSelected);
       button.setAttribute("aria-pressed", String(isSelected));
     });
+
+    renderSafetyChecks(selectedMode);
   }
 
   modeButtons.forEach(function (button) {
@@ -172,4 +326,5 @@
 
   // Ensure initial visual and ARIA state matches the default mode.
   setMode(document.body.dataset.mode || "normal");
+  loadCampusData();
 })();
