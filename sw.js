@@ -1,12 +1,14 @@
-const CACHE_NAME = "rakshak-v1";
+const CACHE_NAME = "rakshak-v2";
 
 const PRECACHE_URLS = [
   "./",
   "./index.html",
+  "./audit.html",
   "./manifest.json",
   "./css/style.css",
   "./js/engine.js",
   "./js/ui.js",
+  "./js/audit.js",
   "./data/campus.geojson",
   "./data/config.json",
   "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css",

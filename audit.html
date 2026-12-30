@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>Rakshak Safety Audit</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #cbd5e1;
+      --safe-bg: #dcfce7;
+      --safe-text: #166534;
+      --caution-bg: #fef3c7;
+      --caution-text: #92400e;
+      --unsafe-bg: #fee2e2;
+      --unsafe-text: #991b1b;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 16px;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+        Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+
+    .page {
+      max-width: 980px;
+      margin: 0 auto;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+
+    .back-link {
+      display: inline-flex;
+      align-items: center;
+      min-height: 48px;
+      padding: 10px 16px;
+      border-radius: 10px;
+      border: 2px solid #334155;
+      color: #0f172a;
+      background: #ffffff;
+      font-size: 0.95rem;
+      font-weight: 700;
+      text-decoration: none;
+    }
+
+    .back-link:hover {
+      background: #e2e8f0;
+    }
+
+    .print-btn {
+      appearance: none;
+      min-height: 52px;
+      padding: 12px 28px;
+      border: none;
+      border-radius: 10px;
+      background: #0f172a;
+      color: #ffffff;
+      font: inherit;
+      font-size: 1rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .print-btn:hover {
+      background: #1e293b;
+    }
+
+    .back-link:focus-visible,
+    .print-btn:focus-visible {
+      outline: 3px solid #0284c7;
+      outline-offset: 2px;
+    }
+
+    .report-header {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px 20px;
+      margin-bottom: 18px;
+    }
+
+    .report-title {
+      margin: 0 0 6px;
+      font-size: 1.6rem;
+      font-weight: 800;
+      color: #0f172a;
+    }
+
+    .report-date {
+      margin: 0 0 12px;
+      font-size: 0.95rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .notice {
+      margin: 0;
+      padding: 10px 14px;
+      border-radius: 8px;
+      background: #fef3c7;
+      border: 2px solid #d97706;
+      color: #78350f;
+      font-size: 0.95rem;
+      font-weight: 800;
+    }
+
+    .error-banner {
+      margin: 0 0 16px;
+      padding: 12px 14px;
+      border-radius: 8px;
+      background: #fee2e2;
+      border: 2px solid #dc2626;
+      color: #7f1d1d;
+      font-weight: 700;
+    }
+
+    .section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+      margin-bottom: 18px;
+    }
+
+    .section h2 {
+      margin: 0 0 10px;
+      font-size: 1.15rem;
+      font-weight: 800;
+      color: #0f172a;
+    }
+
+    .section h3 {
+      margin: 14px 0 6px;
+      font-size: 0.98rem;
+      font-weight: 700;
+      color: #1e293b;
+    }
+
+    .section h3:first-of-type {
+      margin-top: 6px;
+    }
+
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+
+    th,
+    td {
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      background: #e2e8f0;
+      color: #0f172a;
+      font-weight: 800;
+    }
+
+    td.num,
+    th.num {
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    .verdict {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+
+    .verdict--safe {
+      background: var(--safe-bg);
+      color: var(--safe-text);
+      border-color: #16a34a;
+    }
+
+    .verdict--caution {
+      background: var(--caution-bg);
+      color: var(--caution-text);
+      border-color: #d97706;
+    }
+
+    .verdict--unsafe {
+      background: var(--unsafe-bg);
+      color: var(--unsafe-text);
+      border-color: #dc2626;
+    }
+
+    .reasons-list {
+      margin: 0;
+      padding-left: 16px;
+    }
+
+    .not-placed {
+      color: #991b1b;
+      font-weight: 800;
+    }
+
+    .config-list {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 0.92rem;
+    }
+
+    .config-list li {
+      margin-bottom: 4px;
+    }
+
+    .config-note {
+      margin: 10px 0 0;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .empty-msg {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    @page {
+      size: A4 portrait;
+      margin: 12mm;
+    }
+
+    @media print {
+      body {
+        background: #ffffff;
+        padding: 0;
+        color: #000000;
+        font-size: 9pt;
+      }
+
+      .no-print {
+        display: none !important;
+      }
+
+      .page {
+        max-width: none;
+      }
+
+      .report-header,
+      .section {
+        border: 1px solid #94a3b8;
+        border-radius: 0;
+        padding: 10px 12px;
+        margin-bottom: 10px;
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+
+      .table-wrap {
+        overflow: visible;
+      }
+
+      table {
+        font-size: 8pt;
+      }
+
+      th,
+      td {
+        padding: 4px 5px;
+      }
+
+      tr {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+
+      .verdict {
+        padding: 1px 6px;
+        font-size: 7.5pt;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="toolbar no-print">
+      <a class="back-link" href="index.html">&larr; Back to map</a>
+      <button type="button" id="print-btn" class="print-btn">Print</button>
+    </div>
+
+    <header class="report-header">
+      <h1 class="report-title">Rakshak Safety Audit</h1>
+      <p id="audit-date" class="report-date"></p>
+      <p class="notice" role="status">TEST DATA - placeholder limits, not for real use</p>
+    </header>
+
+    <p id="audit-error" class="error-banner" role="alert" hidden></p>
+
+    <main id="audit-content">
+      <section class="section">
+        <p class="empty-msg">Loading audit data...</p>
+      </section>
+    </main>
+  </div>
+
+  <script
+    src="https://cdn.jsdelivr.net/npm/@turf/turf@7.2.0/turf.min.js"
+    crossorigin=""
+  ></script>
+  <script src="js/engine.js"></script>
+  <script src="js/audit.js"></script>
+</body>
+</html>
