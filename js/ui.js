@@ -100,7 +100,17 @@
   const safetyList = document.getElementById("safety-list");
   const safetyModeTag = document.getElementById("safety-mode-tag");
   const safetyToggle = document.getElementById("safety-toggle");
+  const rawToggle = document.getElementById("raw-toggle");
+  const rawBody = document.getElementById("raw-body");
+  const rawSampleNote = document.getElementById("raw-sample-note");
+  const rawStatus = document.getElementById("raw-status");
+  const rawList = document.getElementById("raw-list");
+  const rawAverage = document.getElementById("raw-average");
   const modeButtons = Array.from(document.querySelectorAll(".mode-btn"));
+
+  const isSampleRawMode = new URLSearchParams(window.location.search).has(
+    "sample"
+  );
 
   const map = L.map("map", {
     zoomControl: true,
@@ -125,6 +135,8 @@
   let hasCenteredOnGps = false;
   let startMarker = null;
   let routeLayer = null;
+  let rawLayerGroup = null;
+  let showRawPoints = false;
 
   const blockedPathIds = new Set();
   const pathLayersById = new Map();
@@ -611,6 +623,9 @@
 
         updatePathStyles();
         recalculate();
+        if (showRawPoints) {
+          loadAndRenderRawPoints();
+        }
 
         const bounds = campusLayer.getBounds();
         if (bounds.isValid()) {
@@ -693,6 +708,202 @@
     });
   });
 
+  function clearRawComparison() {
+    if (rawLayerGroup) {
+      map.removeLayer(rawLayerGroup);
+      rawLayerGroup = null;
+    }
+    if (rawList) rawList.textContent = "";
+    if (rawStatus) {
+      rawStatus.textContent = "";
+      rawStatus.hidden = true;
+    }
+    if (rawAverage) {
+      rawAverage.textContent = "";
+      rawAverage.hidden = true;
+    }
+    if (rawSampleNote) {
+      rawSampleNote.hidden = true;
+    }
+  }
+
+  function showNoRawPoints() {
+    if (rawList) rawList.textContent = "";
+    if (rawAverage) {
+      rawAverage.textContent = "";
+      rawAverage.hidden = true;
+    }
+    if (rawStatus) {
+      rawStatus.textContent = "No raw points yet";
+      rawStatus.hidden = false;
+    }
+  }
+
+  function distanceBetweenCoordsM(coordA, coordB) {
+    if (window.turf && typeof window.turf.distance === "function") {
+      return window.turf.distance(
+        window.turf.point(coordA),
+        window.turf.point(coordB),
+        { units: "meters" }
+      );
+    }
+    const R = 6371000;
+    const toRad = function (d) {
+      return (d * Math.PI) / 180;
+    };
+    const dLat = toRad(coordB[1] - coordA[1]);
+    const dLon = toRad(coordB[0] - coordA[0]);
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(toRad(coordA[1])) *
+        Math.cos(toRad(coordB[1])) *
+        Math.sin(dLon / 2) *
+        Math.sin(dLon / 2);
+    return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  function loadAndRenderRawPoints() {
+    clearRawComparison();
+
+    if (!showRawPoints) {
+      if (rawBody) rawBody.hidden = true;
+      return;
+    }
+
+    if (rawBody) rawBody.hidden = false;
+    if (rawSampleNote) rawSampleNote.hidden = !isSampleRawMode;
+
+    if (!campus || !campus.pointsById) {
+      showNoRawPoints();
+      return;
+    }
+
+    const rawUrl = isSampleRawMode
+      ? "data/raw_points.sample.geojson"
+      : "data/raw_points.geojson";
+
+    fetch(rawUrl)
+      .then(function (response) {
+        if (!response.ok) {
+          throw new Error("Missing raw points file (HTTP " + response.status + ")");
+        }
+        return response.json();
+      })
+      .then(function (geojson) {
+        if (!showRawPoints) return;
+
+        const features =
+          geojson && Array.isArray(geojson.features) ? geojson.features : [];
+        const matches = [];
+
+        features.forEach(function (feature) {
+          if (
+            !feature ||
+            !feature.geometry ||
+            feature.geometry.type !== "Point" ||
+            !Array.isArray(feature.geometry.coordinates) ||
+            feature.geometry.coordinates.length < 2
+          ) {
+            return;
+          }
+          const props = feature.properties || {};
+          const id = props.id;
+          if (!id || !campus.pointsById.has(id)) return;
+
+          const campusFeature = campus.pointsById.get(id);
+          const campusCoords = campusFeature.geometry.coordinates;
+          const rawCoords = feature.geometry.coordinates;
+          const offsetM = distanceBetweenCoordsM(rawCoords, campusCoords);
+
+          matches.push({
+            id: id,
+            name:
+              (campusFeature.properties && campusFeature.properties.name) ||
+              props.name ||
+              id,
+            rawCoords: rawCoords,
+            campusCoords: campusCoords,
+            offsetM: offsetM,
+          });
+        });
+
+        if (matches.length === 0) {
+          showNoRawPoints();
+          return;
+        }
+
+        if (rawStatus) rawStatus.hidden = true;
+        rawLayerGroup = L.layerGroup().addTo(map);
+        let totalOffset = 0;
+
+        matches.forEach(function (match) {
+          totalOffset += match.offsetM;
+          const rawLatLng = [match.rawCoords[1], match.rawCoords[0]];
+          const campusLatLng = [match.campusCoords[1], match.campusCoords[0]];
+
+          L.polyline([rawLatLng, campusLatLng], {
+            color: "#7c3aed",
+            weight: 2.5,
+            dashArray: "4 4",
+            interactive: false,
+          }).addTo(rawLayerGroup);
+
+          const rawDot = L.circleMarker(rawLatLng, {
+            radius: 7,
+            color: "#7c3aed",
+            weight: 3,
+            fillColor: "#7c3aed",
+            fillOpacity: 0,
+          }).addTo(rawLayerGroup);
+
+          const label =
+            match.name + " (" + match.id + ") raw — offset " + formatMeters(match.offsetM);
+          rawDot.bindPopup(
+            buildPopupContent(
+              label,
+              isSampleRawMode ? "SAMPLE - not survey results" : null
+            )
+          );
+
+          if (rawList) {
+            const li = document.createElement("li");
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "raw-item";
+
+            const nameSpan = document.createElement("span");
+            nameSpan.textContent = match.name + " (" + match.id + ")";
+
+            const offsetSpan = document.createElement("span");
+            offsetSpan.className = "raw-item-offset";
+            offsetSpan.textContent = formatMeters(match.offsetM);
+
+            btn.appendChild(nameSpan);
+            btn.appendChild(offsetSpan);
+            btn.addEventListener("click", function () {
+              map.panTo(rawLatLng);
+              rawDot.openPopup();
+            });
+
+            li.appendChild(btn);
+            rawList.appendChild(li);
+          }
+        });
+
+        if (rawAverage) {
+          const avg = totalOffset / matches.length;
+          rawAverage.textContent =
+            "Average offset: " + formatMeters(avg) + " (" + matches.length + " pts)";
+          rawAverage.hidden = false;
+        }
+      })
+      .catch(function (error) {
+        if (!showRawPoints) return;
+        console.warn("Raw points unavailable:", error);
+        showNoRawPoints();
+      });
+  }
+
   function updateOfflineStatus() {
     const isOffline = !navigator.onLine;
     if (offlineBadge) {
@@ -701,6 +912,16 @@
     if (mapStage) {
       mapStage.classList.toggle("is-offline", isOffline);
     }
+  }
+
+  if (rawToggle) {
+    rawToggle.addEventListener("click", function () {
+      showRawPoints = !showRawPoints;
+      rawToggle.classList.toggle("is-on", showRawPoints);
+      rawToggle.setAttribute("aria-checked", String(showRawPoints));
+      rawToggle.textContent = showRawPoints ? "On" : "Off";
+      loadAndRenderRawPoints();
+    });
   }
 
   window.addEventListener("online", updateOfflineStatus);

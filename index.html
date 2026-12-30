@@ -102,6 +102,34 @@
             <ul id="safety-list" class="safety-list"></ul>
             <p class="safety-note">Test points and placeholder limits</p>
           </section>
+
+          <section
+            id="raw-panel"
+            class="panel"
+            aria-label="Raw versus corrected points"
+          >
+            <div class="panel-header">
+              <h2 class="panel-title">Raw vs corrected</h2>
+              <button
+                type="button"
+                id="raw-toggle"
+                class="switch-btn"
+                role="switch"
+                aria-checked="false"
+                aria-controls="raw-body"
+              >
+                Off
+              </button>
+            </div>
+            <div id="raw-body" class="panel-body" hidden>
+              <p id="raw-sample-note" class="raw-sample-note" role="status" hidden>
+                SAMPLE - not survey results
+              </p>
+              <p id="raw-status" class="panel-empty" hidden></p>
+              <ul id="raw-list" class="raw-list"></ul>
+              <p id="raw-average" class="raw-average" hidden></p>
+            </div>
+          </section>
         </div>
       </aside>
     </div>

@@ -1,0 +1,33 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          72.830885,
+          18.967835
+        ]
+      },
+      "properties": {
+        "id": "E1",
+        "name": "Main Exit (sample raw)"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          72.830992,
+          18.968816
+        ]
+      },
+      "properties": {
+        "id": "A1",
+        "name": "TEST point (sample raw)"
+      }
+    }
+  ]
+}
